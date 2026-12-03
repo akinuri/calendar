@@ -18,6 +18,7 @@
     --autumn: #c4572a;
     --hour: 48px;
     --gutter: 64px;
+    --edge: 24px;
 }
 
 :root[data-theme="dark"] {
@@ -86,7 +87,7 @@ button:focus-visible {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 12px 16px 20px;
+    padding: 16px var(--edge) 20px;
 }
 
 .btn {
@@ -169,7 +170,7 @@ h1 {
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    margin: 0 16px 16px;
+    margin: 0 var(--edge) var(--edge);
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 12px;
