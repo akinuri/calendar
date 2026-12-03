@@ -156,7 +156,8 @@ h1 {
 
 .year-opts {
     display: flex;
-    gap: 8px;
+    gap: 16px;
+    margin-right: 20px;
 }
 
 .year-opts[hidden] {
