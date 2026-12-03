@@ -1,10 +1,15 @@
+import { LANGS, STRINGS, detectLang, localeFor } from "./i18n.js";
+
+/** @typedef {import("./i18n.js").Lang} Lang */
+/** @typedef {import("./i18n.js").StringKey} StringKey */
 /** @typedef {"day" | "week" | "month" | "year"} View */
 /** @typedef {"months" | "seasons"} YearLayout */
 /** @typedef {"north" | "south"} Hemisphere */
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
-const LOCALE = navigator.language;
-const FIRST_DAY = getFirstDayOfWeek();
+// set by applyLang()
+let LOCALE = "en";
+let FIRST_DAY = 1;
 
 const els = {
     title: /** @type {HTMLElement} */ (document.getElementById("title")),
@@ -16,6 +21,7 @@ const els = {
     yearOpts: /** @type {HTMLElement} */ (document.getElementById("year-opts")),
     seasons: /** @type {HTMLButtonElement} */ (document.getElementById("seasons")),
     hemiButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-hemi]")),
+    langButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-lang]")),
 };
 
 /** @typedef {"winter" | "spring" | "summer" | "autumn"} Season */
@@ -26,12 +32,12 @@ const SEASONS = {
     south: ["summer", "autumn", "winter", "spring", "summer"],
 };
 
-/** @type {Record<Season, { name: string, icon: string }>} */
-const SEASON_INFO = {
-    winter: { name: "Winter", icon: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>' },
-    spring: { name: "Spring", icon: '<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>' },
-    summer: { name: "Summer", icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
-    autumn: { name: "Autumn", icon: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>' },
+/** @type {Record<Season, string>} */
+const SEASON_ICONS = {
+    winter: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>',
+    spring: '<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+    summer: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    autumn: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>',
 };
 
 const state = {
@@ -41,6 +47,8 @@ const state = {
     yearLayout: loadPref("calendar.yearLayout", ["months", "seasons"], "months"),
     /** @type {Hemisphere} */
     hemisphere: loadPref("calendar.hemisphere", ["north", "south"], "north"),
+    /** @type {Lang} */
+    lang: loadPref("calendar.lang", LANGS, detectLang()),
     date: startOfDay(new Date()),
     /** Views to return to with Esc after drilling down. @type {{ view: View, date: Date }[]} */
     back: [],
@@ -83,10 +91,10 @@ function isToday(d) {
     return sameDay(d, new Date());
 }
 
-/** First day of the week for the browser's locale (0 = Sunday), Monday if unknown. */
+/** First day of the week for the locale (0 = Sunday), Monday if unknown. */
 function getFirstDayOfWeek() {
     try {
-        const loc = /** @type {any} */ (new Intl.Locale(navigator.language));
+        const loc = /** @type {any} */ (new Intl.Locale(LOCALE));
         const info = loc.getWeekInfo ? loc.getWeekInfo() : loc.weekInfo;
         if (info) {
             return info.firstDay % 7;
@@ -102,10 +110,41 @@ function fmt(opts) {
     return new Intl.DateTimeFormat(LOCALE, opts);
 }
 
-const fmtWeekdayShort = fmt({ weekday: "short" });
-const fmtWeekdayNarrow = fmt({ weekday: "narrow" });
-const fmtMonthLong = fmt({ month: "long" });
-const fmtHour = fmt({ hour: "numeric" });
+// set by applyLang()
+let fmtWeekdayShort = fmt({ weekday: "short" });
+let fmtWeekdayMini = fmt({ weekday: "narrow" });
+let fmtMonthLong = fmt({ month: "long" });
+let fmtHour = fmt({ hour: "numeric" });
+
+// ---- language ----
+
+/** @param {StringKey} key */
+function t(key) {
+    return STRINGS[state.lang][key];
+}
+
+/** Translate the static UI and set up date formatting for the current language. */
+function applyLang() {
+    LOCALE = localeFor(state.lang);
+    FIRST_DAY = getFirstDayOfWeek();
+    fmtWeekdayShort = fmt({ weekday: "short" });
+    // one-letter Turkish day names are ambiguous (P = Mon, Thu, Sun)
+    fmtWeekdayMini = fmt({ weekday: state.lang === "tr" ? "short" : "narrow" });
+    fmtMonthLong = fmt({ month: "long" });
+    fmtHour = fmt({ hour: "numeric" });
+
+    document.documentElement.lang = state.lang;
+    document.title = t("title");
+    for (const el of document.querySelectorAll("[data-i18n]")) {
+        el.textContent = t(/** @type {StringKey} */ (/** @type {HTMLElement} */ (el).dataset.i18n));
+    }
+    for (const el of document.querySelectorAll("[data-i18n-label]")) {
+        el.setAttribute("aria-label", t(/** @type {StringKey} */ (/** @type {HTMLElement} */ (el).dataset.i18nLabel)));
+    }
+    for (const b of els.langButtons) {
+        b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
+    }
+}
 
 // ---- storage ----
 
@@ -350,8 +389,8 @@ function renderYear() {
         SEASONS[state.hemisphere].forEach((season, i) => {
             const col = h("div", "season");
             const label = h("div", `season-label ${season}`);
-            label.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SEASON_INFO[season].icon}</svg>`;
-            label.append(SEASON_INFO[season].name);
+            label.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SEASON_ICONS[season]}</svg>`;
+            label.append(t(season));
             col.append(label);
             for (let row = 0; row < 3; row++) {
                 col.append(renderMini(new Date(year, i * 3 - 1 + row, 1), year));
@@ -385,7 +424,7 @@ function renderMini(first, year) {
 
     const grid = h("div", "mini-grid");
     for (let i = 0; i < 7; i++) {
-        grid.append(h("div", "wd", fmtWeekdayNarrow.format(addDays(start, i))));
+        grid.append(h("div", "wd", fmtWeekdayMini.format(addDays(start, i))));
     }
     // always 6 rows so all months line up
     for (let i = 0; i < 42; i++) {
@@ -421,7 +460,7 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 /** @param {"light" | "dark"} theme */
 function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    themeBtn.setAttribute("aria-label", theme === "dark" ? "Light mode" : "Dark mode");
+    themeBtn.setAttribute("aria-label", t(theme === "dark" ? "lightMode" : "darkMode"));
 }
 
 themeBtn.addEventListener("click", () => {
@@ -447,6 +486,7 @@ systemDark.addEventListener("change", () => {
     }
 });
 
+applyLang();
 applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
 // ---- events ----
@@ -458,6 +498,16 @@ for (const b of els.viewButtons) {
     b.addEventListener("click", () => {
         state.back = [];
         setView(/** @type {View} */ (b.dataset.view));
+    });
+}
+
+for (const b of els.langButtons) {
+    b.addEventListener("click", () => {
+        state.lang = /** @type {Lang} */ (b.dataset.lang);
+        savePref("calendar.lang", state.lang);
+        applyLang();
+        applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+        render();
     });
 }
 

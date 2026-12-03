@@ -1,0 +1,72 @@
+/** @typedef {"en" | "tr"} Lang */
+
+export const LANGS = /** @type {Lang[]} */ (["en", "tr"]);
+
+export const STRINGS = {
+    en: {
+        title: "Calendar",
+        today: "Today",
+        prev: "Previous",
+        next: "Next",
+        view: "View",
+        day: "Day",
+        week: "Week",
+        month: "Month",
+        year: "Year",
+        seasons: "Seasons",
+        hemisphere: "Hemisphere",
+        north: "North",
+        south: "South",
+        winter: "Winter",
+        spring: "Spring",
+        summer: "Summer",
+        autumn: "Autumn",
+        lightMode: "Light mode",
+        darkMode: "Dark mode",
+        language: "Language",
+    },
+    tr: {
+        title: "Takvim",
+        today: "Bugün",
+        prev: "Önceki",
+        next: "Sonraki",
+        view: "Görünüm",
+        day: "Gün",
+        week: "Hafta",
+        month: "Ay",
+        year: "Yıl",
+        seasons: "Mevsimler",
+        hemisphere: "Yarımküre",
+        north: "Kuzey",
+        south: "Güney",
+        winter: "Kış",
+        spring: "İlkbahar",
+        summer: "Yaz",
+        autumn: "Sonbahar",
+        lightMode: "Açık mod",
+        darkMode: "Koyu mod",
+        language: "Dil",
+    },
+};
+
+/** @typedef {keyof typeof STRINGS.en} StringKey */
+
+/** The browser's most preferred language we support, English if none. @returns {Lang} */
+export function detectLang() {
+    for (const l of navigator.languages) {
+        const code = l.slice(0, 2).toLowerCase();
+        if (LANGS.includes(/** @type {Lang} */ (code))) {
+            return /** @type {Lang} */ (code);
+        }
+    }
+    return "en";
+}
+
+/**
+ * Locale for dates: the browser's own regional variant of the language if it has one
+ * (en-US vs en-GB), otherwise a default. A bare "en" would mean US conventions.
+ * @param {Lang} lang
+ */
+export function localeFor(lang) {
+    return navigator.languages.find((l) => l.toLowerCase().startsWith(`${lang}-`)) ?? (lang === "tr" ? "tr-TR" : "en-GB");
+}
