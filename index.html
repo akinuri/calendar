@@ -28,7 +28,17 @@
             </button>
         </div>
         <h1 id="title"></h1>
-        <div class="views" role="group" aria-label="View">
+        <div id="year-opts" class="year-opts" hidden>
+            <div class="seg" role="group" aria-label="Year layout">
+                <button data-layout="months">Months</button>
+                <button data-layout="seasons">Seasons</button>
+            </div>
+            <div class="seg" role="group" aria-label="Hemisphere">
+                <button data-hemi="north">North</button>
+                <button data-hemi="south">South</button>
+            </div>
+        </div>
+        <div class="seg" role="group" aria-label="View">
             <button data-view="day">Day</button>
             <button data-view="week">Week</button>
             <button data-view="month">Month</button>

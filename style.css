@@ -12,6 +12,10 @@
     --accent-text: #ffffff;
     --hover: rgba(0, 0, 0, 0.045);
     --now: #e5484d;
+    --winter: #2f7fc4;
+    --spring: #3b9150;
+    --summer: #c78400;
+    --autumn: #c4572a;
     --hour: 48px;
     --gutter: 64px;
 }
@@ -30,6 +34,10 @@
     --accent-text: #ffffff;
     --hover: rgba(255, 255, 255, 0.055);
     --now: #ff6b6b;
+    --winter: #7fb6ea;
+    --spring: #7cc98a;
+    --summer: #f0bb4a;
+    --autumn: #ec8a5c;
 }
 
 /* show the icon of the theme you'd switch to */
@@ -105,21 +113,21 @@ button:focus-visible {
 }
 
 h1 {
-    margin: 0 0 0 4px;
+    margin: 0 auto 0 4px;
     font-size: 18px;
     font-weight: 600;
     white-space: nowrap;
 }
 
-.views {
+/* segmented control */
+.seg {
     display: flex;
-    margin-left: auto;
     padding: 3px;
     border-radius: 9px;
     background: var(--track);
 }
 
-.views button {
+.seg button {
     padding: 5px 14px;
     border: 0;
     border-radius: 7px;
@@ -127,10 +135,31 @@ h1 {
     color: var(--muted);
 }
 
-.views button[aria-pressed="true"] {
+.seg button[aria-pressed="true"] {
     background-color: var(--panel);
     color: var(--text);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.seg:has(button:disabled) {
+    opacity: 0.4;
+}
+
+.seg button:disabled {
+    cursor: default;
+}
+
+.seg button:disabled:hover {
+    background-image: none;
+}
+
+.year-opts {
+    display: flex;
+    gap: 8px;
+}
+
+.year-opts[hidden] {
+    display: none;
 }
 
 /* view panel */
@@ -307,6 +336,57 @@ h1 {
     grid-template-rows: repeat(3, minmax(0, 1fr));
     gap: 16px;
     overflow-y: auto;
+}
+
+/* seasons: one season per column, months top-down */
+.year.seasons {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: none;
+    column-gap: 32px;
+}
+
+.season {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+}
+
+.season .mini {
+    flex: 1;
+}
+
+/* divider in the middle of the gap */
+.season + .season::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -16px;
+    width: 1px;
+    background: var(--line);
+}
+
+.season-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 -6px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.season-label.winter { color: var(--winter); }
+.season-label.spring { color: var(--spring); }
+.season-label.summer { color: var(--summer); }
+.season-label.autumn { color: var(--autumn); }
+
+/* months from the previous / next year */
+.mini.faded {
+    opacity: 0.45;
 }
 
 /* year view: no outer panel, each month is its own box */

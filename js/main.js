@@ -1,7 +1,8 @@
 /** @typedef {"day" | "week" | "month" | "year"} View */
+/** @typedef {"months" | "seasons"} YearLayout */
+/** @typedef {"north" | "south"} Hemisphere */
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
-const STORAGE_KEY = "calendar.view";
 const LOCALE = navigator.language;
 const FIRST_DAY = getFirstDayOfWeek();
 
@@ -12,11 +13,34 @@ const els = {
     prev: /** @type {HTMLButtonElement} */ (document.getElementById("prev")),
     next: /** @type {HTMLButtonElement} */ (document.getElementById("next")),
     viewButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-view]")),
+    yearOpts: /** @type {HTMLElement} */ (document.getElementById("year-opts")),
+    layoutButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-layout]")),
+    hemiButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-hemi]")),
+};
+
+/** @typedef {"winter" | "spring" | "summer" | "autumn"} Season */
+
+/** Seasons per column in the seasons layout (Dec–Feb, Mar–May, ...). @type {Record<Hemisphere, Season[]>} */
+const SEASONS = {
+    north: ["winter", "spring", "summer", "autumn", "winter"],
+    south: ["summer", "autumn", "winter", "spring", "summer"],
+};
+
+/** @type {Record<Season, { name: string, icon: string }>} */
+const SEASON_INFO = {
+    winter: { name: "Winter", icon: '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/>' },
+    spring: { name: "Spring", icon: '<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>' },
+    summer: { name: "Summer", icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
+    autumn: { name: "Autumn", icon: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>' },
 };
 
 const state = {
     /** @type {View} */
-    view: loadView(),
+    view: loadPref("calendar.view", VIEWS, "month"),
+    /** @type {YearLayout} */
+    yearLayout: loadPref("calendar.yearLayout", ["months", "seasons"], "months"),
+    /** @type {Hemisphere} */
+    hemisphere: loadPref("calendar.hemisphere", ["north", "south"], "north"),
     date: startOfDay(new Date()),
     /** Views to return to with Esc after drilling down. @type {{ view: View, date: Date }[]} */
     back: [],
@@ -85,22 +109,29 @@ const fmtHour = fmt({ hour: "numeric" });
 
 // ---- storage ----
 
-/** @returns {View} */
-function loadView() {
+/**
+ * @template {string} T
+ * @param {string} key
+ * @param {T[]} allowed
+ * @param {T} fallback
+ * @returns {T}
+ */
+function loadPref(key, allowed, fallback) {
     try {
-        const v = localStorage.getItem(STORAGE_KEY);
-        if (VIEWS.includes(/** @type {View} */ (v))) {
-            return /** @type {View} */ (v);
+        const v = localStorage.getItem(key);
+        if (allowed.includes(/** @type {T} */ (v))) {
+            return /** @type {T} */ (v);
         }
     } catch {
         // storage unavailable
     }
-    return "month";
+    return fallback;
 }
 
-function saveView() {
+/** @param {string} key @param {string} value */
+function savePref(key, value) {
     try {
-        localStorage.setItem(STORAGE_KEY, state.view);
+        localStorage.setItem(key, value);
     } catch {
         // storage unavailable
     }
@@ -135,7 +166,7 @@ function dayNum(d) {
 function setView(view, date = state.date) {
     state.view = view;
     state.date = date;
-    saveView();
+    savePref("calendar.view", view);
     render();
 }
 
@@ -184,6 +215,14 @@ function render() {
 
     for (const b of els.viewButtons) {
         b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
+    }
+    els.yearOpts.hidden = state.view !== "year";
+    for (const b of els.layoutButtons) {
+        b.setAttribute("aria-pressed", String(b.dataset.layout === state.yearLayout));
+    }
+    for (const b of els.hemiButtons) {
+        b.setAttribute("aria-pressed", String(b.dataset.hemi === state.hemisphere));
+        b.disabled = state.yearLayout !== "seasons";
     }
     els.title.textContent = title();
     els.view.replaceChildren();
@@ -307,37 +346,64 @@ function renderYear() {
     const year = state.date.getFullYear();
     const wrap = h("div", "year");
 
-    for (let m = 0; m < 12; m++) {
-        const first = new Date(year, m, 1);
-        const start = startOfWeek(first);
-        const mini = h("section", "mini");
-
-        const titleBtn = h("button", "mini-title", fmtMonthLong.format(first));
-        titleBtn.addEventListener("click", () => drillDown("month", first));
-        mini.append(titleBtn);
-
-        const grid = h("div", "mini-grid");
-        for (let i = 0; i < 7; i++) {
-            grid.append(h("div", "wd", fmtWeekdayNarrow.format(addDays(start, i))));
-        }
-        // always 6 rows so all months line up
-        for (let i = 0; i < 42; i++) {
-            const d = addDays(start, i);
-            if (d.getMonth() !== m) {
-                grid.append(h("div"));
-                continue;
+    if (state.yearLayout === "seasons") {
+        wrap.classList.add("seasons");
+        // one season per column, last year's December through next year's February
+        SEASONS[state.hemisphere].forEach((season, i) => {
+            const col = h("div", "season");
+            const label = h("div", `season-label ${season}`);
+            label.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SEASON_INFO[season].icon}</svg>`;
+            label.append(SEASON_INFO[season].name);
+            col.append(label);
+            for (let row = 0; row < 3; row++) {
+                col.append(renderMini(new Date(year, i * 3 - 1 + row, 1), year));
             }
-            const btn = h("button", "mini-day");
-            btn.classList.toggle("today", isToday(d));
-            btn.append(dayNum(d));
-            btn.addEventListener("click", () => drillDown("day", d));
-            grid.append(btn);
+            wrap.append(col);
+        });
+    } else {
+        for (let m = 0; m < 12; m++) {
+            wrap.append(renderMini(new Date(year, m, 1), year));
         }
-        mini.append(grid);
-        wrap.append(mini);
     }
 
     els.view.append(wrap);
+}
+
+/**
+ * One small month box. Months outside the shown year are faded and show their year.
+ * @param {Date} first first day of the month
+ * @param {number} year the year being shown
+ */
+function renderMini(first, year) {
+    const m = first.getMonth();
+    const start = startOfWeek(first);
+    const other = first.getFullYear() !== year;
+    const mini = h("section", other ? "mini faded" : "mini");
+
+    const name = other ? fmt({ month: "long", year: "numeric" }).format(first) : fmtMonthLong.format(first);
+    const titleBtn = h("button", "mini-title", name);
+    titleBtn.addEventListener("click", () => drillDown("month", first));
+    mini.append(titleBtn);
+
+    const grid = h("div", "mini-grid");
+    for (let i = 0; i < 7; i++) {
+        grid.append(h("div", "wd", fmtWeekdayNarrow.format(addDays(start, i))));
+    }
+    // always 6 rows so all months line up
+    for (let i = 0; i < 42; i++) {
+        const d = addDays(start, i);
+        if (d.getMonth() !== m) {
+            grid.append(h("div"));
+            continue;
+        }
+        const btn = h("button", "mini-day");
+        btn.classList.toggle("today", isToday(d));
+        btn.append(dayNum(d));
+        btn.addEventListener("click", () => drillDown("day", d));
+        grid.append(btn);
+    }
+    mini.append(grid);
+    return mini;
 }
 
 function updateNowLine() {
@@ -394,6 +460,21 @@ for (const b of els.viewButtons) {
     b.addEventListener("click", () => {
         state.back = [];
         setView(/** @type {View} */ (b.dataset.view));
+    });
+}
+
+for (const b of els.layoutButtons) {
+    b.addEventListener("click", () => {
+        state.yearLayout = /** @type {YearLayout} */ (b.dataset.layout);
+        savePref("calendar.yearLayout", state.yearLayout);
+        render();
+    });
+}
+for (const b of els.hemiButtons) {
+    b.addEventListener("click", () => {
+        state.hemisphere = /** @type {Hemisphere} */ (b.dataset.hemi);
+        savePref("calendar.hemisphere", state.hemisphere);
+        render();
     });
 }
 
