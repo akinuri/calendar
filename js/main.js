@@ -7,6 +7,12 @@ import { LANGS, STRINGS, detectLang, localeFor } from "./i18n.js";
 /** @typedef {"north" | "south"} Hemisphere */
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
+/** @typedef {{ id: string, date: string, name: string }} Entry */
+
+const ENTRIES_KEY = "calendar.entries";
+/** Set when stored entries couldn't be read, so we never overwrite them. */
+let entriesLocked = false;
+
 // set by applyLang()
 let LOCALE = "en";
 let FIRST_DAY = 1;
@@ -54,6 +60,8 @@ const state = {
     back: [],
     /** Day the screen was last rendered on, to refresh at midnight. */
     renderedOn: startOfDay(new Date()),
+    /** All entries; a date can have several. */
+    entries: loadEntries(),
 };
 
 // ---- dates ----
@@ -138,6 +146,9 @@ function applyLang() {
     for (const el of document.querySelectorAll("[data-i18n]")) {
         el.textContent = t(/** @type {StringKey} */ (/** @type {HTMLElement} */ (el).dataset.i18n));
     }
+    for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
+        el.setAttribute("placeholder", t(/** @type {StringKey} */ (/** @type {HTMLElement} */ (el).dataset.i18nPlaceholder)));
+    }
     for (const el of document.querySelectorAll("[data-i18n-label]")) {
         el.setAttribute("aria-label", t(/** @type {StringKey} */ (/** @type {HTMLElement} */ (el).dataset.i18nLabel)));
     }
@@ -175,6 +186,212 @@ function savePref(key, value) {
         // storage unavailable
     }
 }
+
+// ---- entries ----
+
+/** @param {Date} d */
+function dateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function newId() {
+    return crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * Stored as { v: 2, entries: [{ id, date: "YYYY-MM-DD", name }] }.
+ * Bump v and migrate here when the format changes.
+ *   v1: { v: 1, entries: [{ date, name }] }, one entry per date, no ids
+ *   "calendar.marks" { v: 1, dates: [...] }: unnamed marks, before entries existed
+ * Older keys and formats are read but never deleted.
+ * @returns {Entry[]}
+ */
+function loadEntries() {
+    /** @type {Entry[]} */
+    const list = [];
+    /** @param {unknown} date @param {unknown} name @param {unknown} [id] */
+    const add = (date, name, id) => {
+        if (typeof date === "string") {
+            list.push({ id: typeof id === "string" ? id : newId(), date, name: String(name ?? "") });
+        }
+    };
+    try {
+        const raw = localStorage.getItem(ENTRIES_KEY);
+        if (raw) {
+            const data = JSON.parse(raw);
+            if ((data?.v === 1 || data?.v === 2) && Array.isArray(data.entries)) {
+                for (const e of data.entries) {
+                    add(e?.date, e?.name, e?.id);
+                }
+                return list;
+            }
+            console.warn("calendar: unknown entries format, leaving it untouched", data);
+            entriesLocked = true;
+            return list;
+        }
+        const legacy = JSON.parse(localStorage.getItem("calendar.marks") ?? "null");
+        if (legacy?.v === 1 && Array.isArray(legacy.dates)) {
+            for (const date of legacy.dates) {
+                add(date, "");
+            }
+        }
+    } catch (e) {
+        console.warn("calendar: could not read entries, leaving them untouched", e);
+        entriesLocked = true;
+    }
+    return list;
+}
+
+function saveEntries() {
+    if (entriesLocked) {
+        return;
+    }
+    try {
+        localStorage.setItem(ENTRIES_KEY, JSON.stringify({ v: 2, entries: state.entries }));
+    } catch {
+        // storage unavailable
+    }
+}
+
+/** @param {Date} d */
+function entriesOn(d) {
+    const key = dateKey(d);
+    return state.entries.filter((e) => e.date === key);
+}
+
+/**
+ * Show a day's entries on its element. Right-click adds one, clicking a name edits it.
+ * @param {HTMLElement} el
+ * @param {Date} d
+ * @param {HTMLElement} [nameSlot] where to list the names, if this view has room for them
+ */
+function withEntries(el, d, nameSlot) {
+    const entries = entriesOn(d);
+    el.classList.toggle("has-entry", entries.length > 0);
+    const anchor = /** @type {HTMLElement} */ (el.querySelector(".day-num") ?? el);
+    if (nameSlot) {
+        for (const entry of entries) {
+            const chip = h("span", entry.name ? "entry-chip" : "entry-chip untitled", entry.name || t("untitled"));
+            chip.addEventListener("click", (e) => {
+                e.stopPropagation();
+                openEditor(d, chip, entry);
+            });
+            nameSlot.append(chip);
+        }
+    }
+    el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openEditor(d, anchor);
+    });
+}
+
+// ---- entry editor ----
+
+const editor = {
+    el: /** @type {HTMLElement} */ (document.getElementById("entry-editor")),
+    title: /** @type {HTMLElement} */ (document.querySelector("#entry-editor .popover-title")),
+    dateInput: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=date]")),
+    input: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=name]")),
+    save: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=save]")),
+    cancel: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=cancel]")),
+    remove: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=remove]")),
+    open: false,
+    /** The entry being edited, or null when adding a new one. @type {Entry | null} */
+    entry: null,
+};
+
+/**
+ * @param {Date} d
+ * @param {HTMLElement} anchor element to open under
+ * @param {Entry} [entry] entry to edit; omit to add a new one
+ */
+function openEditor(d, anchor, entry) {
+    editor.open = true;
+    editor.entry = entry ?? null;
+    editor.title.textContent = t(entry ? "editEntry" : "newEntry");
+    editor.dateInput.value = dateKey(d);
+    editor.input.value = entry?.name ?? "";
+    editor.remove.hidden = !entry;
+    disarmRemove();
+    updateSave();
+    editor.el.hidden = false;
+
+    // below the anchor, kept on screen
+    const r = anchor.getBoundingClientRect();
+    const margin = 16;
+    const w = editor.el.offsetWidth;
+    const hgt = editor.el.offsetHeight;
+    const left = Math.min(Math.max(r.left, margin), innerWidth - w - margin);
+    let top = r.bottom + 8;
+    if (top + hgt > innerHeight - margin) {
+        top = Math.max(margin, r.top - hgt - 8);
+    }
+    editor.el.style.left = `${left}px`;
+    editor.el.style.top = `${top}px`;
+
+    editor.input.focus();
+    editor.input.setSelectionRange(editor.input.value.length, editor.input.value.length);
+}
+
+function closeEditor() {
+    editor.el.hidden = true;
+    editor.open = false;
+    editor.entry = null;
+}
+
+function updateSave() {
+    editor.save.disabled = editor.input.value.trim() === "" || !editor.dateInput.value;
+}
+
+function disarmRemove() {
+    delete editor.remove.dataset.armed;
+    editor.remove.textContent = t("remove");
+}
+
+function saveEditor() {
+    const name = editor.input.value.trim();
+    const date = editor.dateInput.value; // "YYYY-MM-DD", same as dateKey()
+    if (!editor.open || !name || !date) {
+        return;
+    }
+    if (editor.entry) {
+        editor.entry.name = name;
+        editor.entry.date = date;
+    } else {
+        state.entries.push({ id: newId(), date, name });
+    }
+    saveEntries();
+    closeEditor();
+    render();
+}
+
+editor.input.addEventListener("input", updateSave);
+editor.dateInput.addEventListener("input", updateSave);
+
+const newEntryBtn = /** @type {HTMLButtonElement} */ (document.getElementById("new-entry"));
+newEntryBtn.addEventListener("click", () => openEditor(state.date, newEntryBtn));
+editor.save.addEventListener("click", saveEditor);
+editor.cancel.addEventListener("click", closeEditor);
+editor.remove.addEventListener("click", () => {
+    // destructive: the first click only arms it
+    if (!editor.remove.dataset.armed) {
+        editor.remove.dataset.armed = "true";
+        editor.remove.textContent = t("removeSure");
+        return;
+    }
+    const entry = editor.entry;
+    if (entry) {
+        state.entries = state.entries.filter((e) => e !== entry);
+        saveEntries();
+    }
+    closeEditor();
+    render();
+});
+document.addEventListener("mousedown", (e) => {
+    if (!editor.el.hidden && !editor.el.contains(/** @type {Node} */ (e.target))) {
+        closeEditor();
+    }
+});
 
 // ---- dom ----
 
@@ -319,12 +536,43 @@ function renderMonth() {
         cell.classList.toggle("out", d.getMonth() !== first.getMonth());
         cell.classList.toggle("today", isToday(d));
         cell.classList.toggle("last-row", i >= (weeks - 1) * 7);
-        cell.append(dayNum(d));
+        const names = h("span", "entry-names");
+        cell.append(dayNum(d), names);
         cell.addEventListener("click", () => drillDown("day", d));
+        withEntries(cell, d, names);
         grid.append(cell);
     }
 
     els.view.append(head, grid);
+    for (const cell of grid.children) {
+        fitChips(/** @type {HTMLElement} */ (cell));
+    }
+}
+
+/**
+ * Hide the entry chips that don't fit in a month cell and show "+N" instead,
+ * which opens the day (clicking the cell does the same).
+ * @param {HTMLElement} cell
+ */
+function fitChips(cell) {
+    const slot = cell.querySelector(".entry-names");
+    if (!slot || slot.children.length === 0) {
+        return;
+    }
+    const chips = /** @type {HTMLElement[]} */ ([...slot.children]);
+    const bottom = cell.getBoundingClientRect().bottom - 6;
+    const fits = (/** @type {HTMLElement} */ el) => el.getBoundingClientRect().bottom <= bottom;
+    if (fits(chips[chips.length - 1])) {
+        return;
+    }
+    const more = h("span", "entry-more");
+    slot.append(more);
+    let shown = chips.length;
+    do {
+        shown--;
+        chips[shown].hidden = true;
+        more.textContent = `+${chips.length - shown}`;
+    } while (shown > 0 && !fits(more));
 }
 
 /** @param {Date[]} days @param {number | undefined} prevScroll */
@@ -337,7 +585,9 @@ function renderTimeGrid(days, prevScroll) {
     for (const d of days) {
         const cell = h("button", "tg-day");
         cell.classList.toggle("today", isToday(d));
-        cell.append(h("span", "wd", fmtWeekdayShort.format(d)), dayNum(d));
+        const names = h("span", "entry-names");
+        cell.append(h("span", "wd", fmtWeekdayShort.format(d)), dayNum(d), names);
+        withEntries(cell, d, names);
         if (days.length > 1) {
             cell.addEventListener("click", () => drillDown("day", d));
         } else {
@@ -437,6 +687,7 @@ function renderMini(first, year) {
         btn.classList.toggle("today", isToday(d));
         btn.append(dayNum(d));
         btn.addEventListener("click", () => drillDown("day", d));
+        withEntries(btn, d);
         grid.append(btn);
     }
     mini.append(grid);
@@ -528,6 +779,17 @@ for (const b of els.hemiButtons) {
 const VIEW_KEYS = { d: "day", w: "week", m: "month", y: "year" };
 
 document.addEventListener("keydown", (e) => {
+    // while the entry editor is open, keys belong to it
+    if (!editor.el.hidden) {
+        if (e.key === "Escape") {
+            closeEditor();
+            e.preventDefault();
+        } else if (e.key === "Enter" && (e.target === editor.input || e.target === editor.dateInput)) {
+            saveEditor();
+            e.preventDefault();
+        }
+        return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
     }
@@ -547,6 +809,17 @@ document.addEventListener("keydown", (e) => {
         return;
     }
     e.preventDefault();
+});
+
+// month cells fit their entry chips to their size
+let resizeTimer = 0;
+addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        if (state.view === "month") {
+            render();
+        }
+    }, 100);
 });
 
 setInterval(() => {

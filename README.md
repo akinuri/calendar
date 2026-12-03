@@ -18,6 +18,7 @@ npx serve .
 | `←` `→` | Previous / next |
 | `T` | Today |
 | `Esc` | Back to the view you clicked in from |
+| Right-click a day | New entry on that day |
 
 ## Screenshot
 

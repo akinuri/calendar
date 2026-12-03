@@ -18,6 +18,10 @@
 </head>
 <body>
     <header class="toolbar">
+        <button id="new-entry" class="btn btn-new">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span data-i18n="newEntry">New entry</span>
+        </button>
         <button id="today" class="btn" data-i18n="today">Today</button>
         <div class="nav">
             <button id="prev" class="icon-btn" aria-label="Previous" data-i18n-label="prev">
@@ -54,5 +58,17 @@
         </button>
     </header>
     <main id="view" class="view"></main>
+    <div id="entry-editor" class="popover" hidden>
+        <div class="popover-title"></div>
+        <div class="popover-fields">
+            <input type="date" class="input" data-field="date" aria-label="Date" data-i18n-label="date">
+            <input type="text" class="input" data-field="name" maxlength="80" data-i18n-placeholder="name">
+        </div>
+        <div class="popover-actions">
+            <button class="btn btn-danger" data-act="remove" data-i18n="remove">Remove</button>
+            <button class="btn btn-cancel" data-act="cancel" data-i18n="cancel">Cancel</button>
+            <button class="btn btn-primary" data-act="save" data-i18n="save">Save</button>
+        </div>
+    </div>
 </body>
 </html>

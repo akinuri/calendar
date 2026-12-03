@@ -12,6 +12,9 @@
     --accent-text: #ffffff;
     --hover: rgba(0, 0, 0, 0.045);
     --now: #e5484d;
+    --entry: #8b5cf6;
+    --ok: #2f9e55;
+    --danger: #d64545;
     --winter: #2f7fc4;
     --spring: #3b9150;
     --summer: #c78400;
@@ -35,6 +38,9 @@
     --accent-text: #ffffff;
     --hover: rgba(255, 255, 255, 0.055);
     --now: #ff6b6b;
+    --entry: #a78bfa;
+    --ok: #3aa565;
+    --danger: #f06a6a;
     --winter: #7fb6ea;
     --spring: #7cc98a;
     --summer: #f0bb4a;
@@ -98,6 +104,18 @@ button:focus-visible {
     border: 1px solid var(--line);
     border-radius: 8px;
     background-color: var(--panel);
+}
+
+/* main action: filled */
+.btn-new {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 10px;
+    border-color: var(--accent);
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 500;
 }
 
 .nav {
@@ -245,7 +263,7 @@ h1 {
 
 .month-head {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     border-bottom: 1px solid var(--line);
 }
 
@@ -261,13 +279,17 @@ h1 {
     display: grid;
     flex: 1;
     min-height: 0;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .month-cell {
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
     min-height: 0;
+    overflow: hidden;
     padding: 6px;
     border: 0;
     border-right: 1px solid var(--line-soft);
@@ -315,7 +337,8 @@ h1 {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 8px 4px;
+    min-width: 0;
+    padding: 8px 4px 6px;
     border: 0;
     border-left: 1px solid var(--line-soft);
     background: none;
@@ -489,6 +512,27 @@ h1 {
 }
 
 /* the whole cell is the hit area and the highlight */
+/* in the small year boxes the dot is smaller and drawn on the cell */
+.mini-day.has-entry {
+    position: relative;
+}
+
+.mini-day.has-entry::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(50% + 9px);
+    width: 4px;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 50%;
+    background: var(--entry);
+}
+
+.mini-day.today.has-entry::after {
+    background: var(--accent-text);
+}
+
 .mini-day {
     display: grid;
     place-items: center;
@@ -513,4 +557,135 @@ h1 {
     background: none;
     color: inherit;
     font-size: inherit;
+}
+
+/* entries */
+
+.entry-names {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+}
+
+/* week/day headers keep at least one row for names; it grows to fit the busiest day */
+.tg-day .entry-names {
+    flex: 1;
+    min-height: 22px;
+    margin-top: 4px;
+}
+
+.entry-chip {
+    flex: none;
+    overflow: hidden;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--entry) 16%, transparent);
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    box-shadow: inset 3px 0 0 var(--entry);
+}
+
+.month-cell .day-num {
+    flex: none;
+}
+
+.entry-chip[hidden] {
+    display: none;
+}
+
+.entry-more {
+    flex: none;
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.entry-chip.untitled {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.entry-chip:hover {
+    background: color-mix(in srgb, var(--entry) 26%, transparent);
+}
+
+/* entry editor */
+
+.popover {
+    position: fixed;
+    z-index: 10;
+    width: 300px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.popover[hidden] {
+    display: none;
+}
+
+.popover-title {
+    margin: 0 0 10px 2px;
+    font-weight: 600;
+}
+
+.popover-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.input {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.input:focus {
+    border-color: var(--accent);
+    outline: none;
+}
+
+.popover-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.btn-cancel {
+    margin-left: auto;
+}
+
+.btn-primary {
+    border-color: var(--ok);
+    background-color: var(--ok);
+    color: #ffffff;
+}
+
+.btn-primary:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.btn-danger {
+    min-width: 96px;
+    color: var(--danger);
+}
+
+.btn-danger[data-armed] {
+    border-color: var(--danger);
+    background-color: var(--danger);
+    color: #ffffff;
 }
