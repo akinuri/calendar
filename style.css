@@ -220,6 +220,22 @@ h1 {
     transform: translateX(14px);
 }
 
+/* set apart from the year controls by a divider */
+.switch-apart {
+    position: relative;
+    margin-left: 8px;
+}
+
+.year-opts:not([hidden]) + .switch-apart::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: -15px; /* centred: 25px to the year controls, 25px to the track (10px switch padding) */
+    width: 1px;
+    background: var(--line);
+}
+
 .year-opts {
     display: flex;
     gap: 16px;
@@ -688,4 +704,75 @@ h1 {
     border-color: var(--danger);
     background-color: var(--danger);
     color: #ffffff;
+}
+
+/* schedule */
+
+.schedule {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 16px;
+    overflow-y: auto;
+}
+
+.schedule-month {
+    padding: 20px 20px 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.schedule-day {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 8px 20px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.schedule-month + .schedule-day {
+    border-top: 0;
+}
+
+.schedule-date {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+}
+
+.schedule-date .day-num {
+    min-width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    font-size: 17px;
+}
+
+.schedule-wd {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.schedule .entry-names {
+    gap: 4px;
+    padding-top: 4px;
+}
+
+.schedule .entry-chip {
+    padding: 6px 10px;
+    font-size: 14px;
+}
+
+.schedule-empty {
+    padding: 64px 20px;
+    color: var(--muted);
+    text-align: center;
 }

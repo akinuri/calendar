@@ -26,6 +26,7 @@ const els = {
     viewButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-view]")),
     yearOpts: /** @type {HTMLElement} */ (document.getElementById("year-opts")),
     seasons: /** @type {HTMLButtonElement} */ (document.getElementById("seasons")),
+    schedule: /** @type {HTMLButtonElement} */ (document.getElementById("schedule")),
     hemiButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-hemi]")),
     langButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-lang]")),
 };
@@ -53,6 +54,8 @@ const state = {
     yearLayout: loadPref("calendar.yearLayout", ["months", "seasons"], "months"),
     /** @type {Hemisphere} */
     hemisphere: loadPref("calendar.hemisphere", ["north", "south"], "north"),
+    /** Show the current view's period as a list of entries. */
+    schedule: loadPref("calendar.schedule", ["on", "off"], "off") === "on",
     /** @type {Lang} */
     lang: loadPref("calendar.lang", LANGS, detectLang()),
     date: startOfDay(new Date()),
@@ -192,6 +195,12 @@ function savePref(key, value) {
 /** @param {Date} d */
 function dateKey(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** @param {string} key "YYYY-MM-DD" */
+function keyToDate(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d);
 }
 
 function newId() {
@@ -468,11 +477,15 @@ function goToday() {
 
 function render() {
     const prevScroll = els.view.querySelector(".tg")?.scrollTop;
+    // keep the schedule's scroll position when only its entries changed
+    const sched = /** @type {HTMLElement | null} */ (els.view.querySelector(".schedule"));
+    const prevSchedScroll = sched?.dataset.range === viewRange().map(dateKey).join("/") ? sched.scrollTop : null;
 
     for (const b of els.viewButtons) {
         b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
     }
-    els.yearOpts.hidden = state.view !== "year";
+    els.schedule.setAttribute("aria-checked", String(state.schedule));
+    els.yearOpts.hidden = state.view !== "year" || state.schedule;
     els.seasons.setAttribute("aria-checked", String(state.yearLayout === "seasons"));
     for (const b of els.hemiButtons) {
         b.setAttribute("aria-pressed", String(b.dataset.hemi === state.hemisphere));
@@ -480,9 +493,13 @@ function render() {
     }
     els.title.textContent = title();
     els.view.replaceChildren();
-    els.view.classList.toggle("is-year", state.view === "year");
+    els.view.classList.toggle("is-year", state.view === "year" && !state.schedule);
     state.renderedOn = startOfDay(new Date());
 
+    if (state.schedule) {
+        renderSchedule(prevSchedScroll);
+        return;
+    }
     switch (state.view) {
         case "day":
             renderTimeGrid([state.date], prevScroll);
@@ -629,6 +646,62 @@ function renderTimeGrid(days, prevScroll) {
     }
 }
 
+/** First and last day of the period the current view shows. @returns {[Date, Date]} */
+function viewRange() {
+    const d = state.date;
+    switch (state.view) {
+        case "day":
+            return [d, d];
+        case "week": {
+            const start = startOfWeek(d);
+            return [start, addDays(start, 6)];
+        }
+        case "month":
+            return [new Date(d.getFullYear(), d.getMonth(), 1), new Date(d.getFullYear(), d.getMonth() + 1, 0)];
+        case "year":
+            return [new Date(d.getFullYear(), 0, 1), new Date(d.getFullYear(), 11, 31)];
+    }
+}
+
+/**
+ * The current view's period as a list: entries grouped by day, days without entries skipped.
+ * Month headings when the period spans more than one month.
+ * @param {number | null} scrollTop position to keep, or null for the top
+ */
+function renderSchedule(scrollTop) {
+    const [start, end] = viewRange();
+    const from = dateKey(start);
+    const to = dateKey(end);
+    const wrap = h("div", "schedule");
+    wrap.dataset.range = `${from}/${to}`;
+    const dates = [...new Set(state.entries.filter((e) => e.date >= from && e.date <= to).map((e) => e.date))].sort();
+    const headings = from.slice(0, 7) !== to.slice(0, 7);
+
+    if (dates.length === 0) {
+        wrap.append(h("div", "schedule-empty", t("noEntries")));
+    }
+    let month = "";
+    for (const key of dates) {
+        const d = keyToDate(key);
+        if (headings && key.slice(0, 7) !== month) {
+            month = key.slice(0, 7);
+            wrap.append(h("div", "schedule-month", fmt({ month: "long", year: "numeric" }).format(d)));
+        }
+        const row = h("div", "schedule-day");
+        const dateBtn = h("button", "schedule-date");
+        dateBtn.classList.toggle("today", isToday(d));
+        dateBtn.append(dayNum(d), h("span", "schedule-wd", fmtWeekdayShort.format(d)));
+        dateBtn.addEventListener("click", () => drillDown("day", d));
+        const list = h("div", "entry-names");
+        row.append(dateBtn, list);
+        withEntries(row, d, list);
+        wrap.append(row);
+    }
+
+    els.view.append(wrap);
+    wrap.scrollTop = scrollTop ?? 0;
+}
+
 function renderYear() {
     const year = state.date.getFullYear();
     const wrap = h("div", "year");
@@ -762,6 +835,13 @@ for (const b of els.langButtons) {
     });
 }
 
+function toggleSchedule() {
+    state.schedule = !state.schedule;
+    savePref("calendar.schedule", state.schedule ? "on" : "off");
+    render();
+}
+els.schedule.addEventListener("click", toggleSchedule);
+
 els.seasons.addEventListener("click", () => {
     state.yearLayout = state.yearLayout === "seasons" ? "months" : "seasons";
     savePref("calendar.yearLayout", state.yearLayout);
@@ -799,6 +879,8 @@ document.addEventListener("keydown", (e) => {
         setView(VIEW_KEYS[key]);
     } else if (key === "t") {
         goToday();
+    } else if (key === "a") {
+        toggleSchedule();
     } else if (e.key === "ArrowLeft") {
         step(-1);
     } else if (e.key === "ArrowRight") {

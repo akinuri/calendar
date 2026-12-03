@@ -15,6 +15,7 @@ npx serve .
 | Key | Action |
 |---|---|
 | `D` `W` `M` `Y` | Day, week, month, year view |
+| `A` | Schedule on / off: the view's period as a list |
 | `←` `→` | Previous / next |
 | `T` | Today |
 | `Esc` | Back to the view you clicked in from |
