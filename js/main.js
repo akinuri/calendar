@@ -14,7 +14,7 @@ const els = {
     next: /** @type {HTMLButtonElement} */ (document.getElementById("next")),
     viewButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-view]")),
     yearOpts: /** @type {HTMLElement} */ (document.getElementById("year-opts")),
-    layoutButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-layout]")),
+    seasons: /** @type {HTMLButtonElement} */ (document.getElementById("seasons")),
     hemiButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("[data-hemi]")),
 };
 
@@ -217,9 +217,7 @@ function render() {
         b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
     }
     els.yearOpts.hidden = state.view !== "year";
-    for (const b of els.layoutButtons) {
-        b.setAttribute("aria-pressed", String(b.dataset.layout === state.yearLayout));
-    }
+    els.seasons.setAttribute("aria-checked", String(state.yearLayout === "seasons"));
     for (const b of els.hemiButtons) {
         b.setAttribute("aria-pressed", String(b.dataset.hemi === state.hemisphere));
         b.disabled = state.yearLayout !== "seasons";
@@ -463,13 +461,11 @@ for (const b of els.viewButtons) {
     });
 }
 
-for (const b of els.layoutButtons) {
-    b.addEventListener("click", () => {
-        state.yearLayout = /** @type {YearLayout} */ (b.dataset.layout);
-        savePref("calendar.yearLayout", state.yearLayout);
-        render();
-    });
-}
+els.seasons.addEventListener("click", () => {
+    state.yearLayout = state.yearLayout === "seasons" ? "months" : "seasons";
+    savePref("calendar.yearLayout", state.yearLayout);
+    render();
+});
 for (const b of els.hemiButtons) {
     b.addEventListener("click", () => {
         state.hemisphere = /** @type {Hemisphere} */ (b.dataset.hemi);
