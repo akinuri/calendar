@@ -289,6 +289,14 @@ function occursOn(e, d) {
 function withEntries(el, d, slot, details = false) {
     const entries = entriesOn(d);
     el.classList.toggle("has-entry", entries.length > 0);
+    if (!slot && entries.length > 0) {
+        // no room for names: a dot per entry, at most four
+        const dots = h("span", "dots");
+        for (let i = 0; i < Math.min(entries.length, 4); i++) {
+            dots.append(h("span", "dot"));
+        }
+        el.append(dots);
+    }
     const anchor = /** @type {HTMLElement} */ (el.querySelector(".day-num") ?? el);
     if (slot) {
         slot.append(...entries.map((entry) => entryChip(entry, d, details)));

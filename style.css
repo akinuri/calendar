@@ -539,20 +539,52 @@ h1 {
     position: relative;
 }
 
-.mini-day.has-entry::after {
-    content: "";
+/* one dot per entry, at most four, piled top to bottom, each in front of the one above */
+.dots {
     position: absolute;
     top: 50%;
     left: calc(50% + 9px);
-    width: 4px;
-    height: 4px;
-    margin-top: -2px;
-    border-radius: 50%;
-    background: var(--entry);
+    display: flex;
+    flex-direction: column;
+    translate: 0 -50%;
+    pointer-events: none;
+    --dot: var(--entry);
+    --dot-bg: var(--panel);
 }
 
-.mini-day.today.has-entry::after {
-    background: var(--accent-text);
+.dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--dot);
+    box-shadow: 0 -1px 1px rgba(0, 0, 0, 0.4);
+}
+
+/* dots further back are slightly lighter */
+.dot:nth-last-child(2) {
+    background: color-mix(in srgb, var(--dot) 85%, var(--dot-bg));
+}
+
+.dot:nth-last-child(3) {
+    background: color-mix(in srgb, var(--dot) 72%, var(--dot-bg));
+}
+
+.dot:nth-last-child(4) {
+    background: color-mix(in srgb, var(--dot) 60%, var(--dot-bg));
+}
+
+/* the top dot has nothing above to shade */
+.dot:first-child {
+    box-shadow: none;
+}
+
+.dot + .dot {
+    margin-top: -1px;
+}
+
+.mini-day.today .dots {
+    --dot: var(--accent-text);
+    --dot-bg: var(--accent);
 }
 
 .mini-day {
