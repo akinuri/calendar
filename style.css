@@ -168,6 +168,10 @@ h1 {
     padding: 5px 10px;
 }
 
+.seg-fill button {
+    flex: 1;
+}
+
 .seg:has(button:disabled) {
     opacity: 0.4;
 }

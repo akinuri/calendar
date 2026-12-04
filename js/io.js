@@ -1,12 +1,14 @@
 // Reading and writing entries: the app's own JSON format and iCalendar (.ics).
 
-/** @typedef {{ id: string, date: string, title: string, description: string }} Entry */
+/** @typedef {"" | "monthly" | "yearly"} Repeat */
+/** @typedef {{ id: string, date: string, title: string, description: string, repeat: Repeat }} Entry */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const REPEATS = ["monthly", "yearly"];
 
 /**
  * Turn raw entries from any saved format into clean entries. Invalid ones are dropped.
- * Older formats used `name` instead of `title`.
+ * Older formats used `name` instead of `title` and had no `repeat`.
  * @param {any[]} raw
  * @param {() => string} makeId for entries without an id
  * @returns {Entry[]}
@@ -21,6 +23,7 @@ export function normalizeEntries(raw, makeId) {
                 date: e.date,
                 title: String(e.title ?? e.name ?? ""),
                 description: String(e.description ?? ""),
+                repeat: REPEATS.includes(e.repeat) ? e.repeat : "",
             });
         }
     }
@@ -100,6 +103,9 @@ export function entriesToIcs(entries) {
         if (e.description) {
             lines.push(`DESCRIPTION:${icsEscape(e.description)}`);
         }
+        if (e.repeat) {
+            lines.push(`RRULE:FREQ=${e.repeat.toUpperCase()}`);
+        }
         lines.push("END:VEVENT");
     }
     lines.push("END:VCALENDAR");
@@ -107,8 +113,8 @@ export function entriesToIcs(entries) {
 }
 
 /**
- * Events from an .ics file as entries: start date, summary, description.
- * Times, end dates and repeats are ignored for now (a repeating event comes in once).
+ * Events from an .ics file as entries: start date, summary, description, and plain
+ * monthly or yearly repeats. Times and end dates are ignored; other repeats come in once.
  * @param {string} text
  * @param {() => string} makeId
  */
@@ -123,7 +129,7 @@ export function entriesFromIcs(text, makeId) {
             ev = {};
         } else if (line === "END:VEVENT") {
             if (ev) {
-                raw.push({ id: ev.UID, date: ev.DTSTART, title: ev.SUMMARY ?? "", description: ev.DESCRIPTION ?? "" });
+                raw.push({ id: ev.UID, date: ev.DTSTART, title: ev.SUMMARY ?? "", description: ev.DESCRIPTION ?? "", repeat: ev.RRULE });
             }
             ev = null;
         } else if (ev) {
@@ -137,12 +143,33 @@ export function entriesFromIcs(text, makeId) {
                 ev.DTSTART = icsStartDate(value);
             } else if (name === "UID") {
                 ev.UID = value;
+            } else if (name === "RRULE") {
+                ev.RRULE = icsRepeat(value);
             } else if (name === "SUMMARY" || name === "DESCRIPTION") {
                 ev[name] = icsUnescape(value);
             }
         }
     }
     return normalizeEntries(raw, makeId);
+}
+
+/**
+ * "FREQ=YEARLY" -> "yearly". Only every month or every year, on the start date, forever;
+ * anything else (an end, intervals, weekdays) -> "".
+ * @param {string} v
+ */
+function icsRepeat(v) {
+    /** @type {Record<string, string>} */
+    const rule = {};
+    for (const part of v.split(";")) {
+        const [k, val = ""] = part.split("=");
+        rule[k.toUpperCase()] = val.toUpperCase();
+    }
+    const plain = Object.keys(rule).every((k) => ["FREQ", "INTERVAL", "BYMONTH", "BYMONTHDAY", "WKST"].includes(k));
+    if (!plain || (rule.INTERVAL && rule.INTERVAL !== "1")) {
+        return "";
+    }
+    return rule.FREQ === "MONTHLY" ? "monthly" : rule.FREQ === "YEARLY" ? "yearly" : "";
 }
 
 /** "20261204", "20261204T150000" or "20261204T150000Z" -> local "YYYY-MM-DD" @param {string} v */

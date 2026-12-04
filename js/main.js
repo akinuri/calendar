@@ -9,6 +9,7 @@ import { entriesFromIcs, entriesFromJson, entriesToIcs, entriesToJson, normalize
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
 /** @typedef {import("./io.js").Entry} Entry */
+/** @typedef {import("./io.js").Repeat} Repeat */
 
 const ENTRIES_KEY = "calendar.entries";
 /** Set when stored entries couldn't be read, so we never overwrite them. */
@@ -209,7 +210,7 @@ function newId() {
 }
 
 /**
- * Stored as { v: 3, entries: [{ id, date: "YYYY-MM-DD", title, description }] }.
+ * Stored as { v: 3, entries: [{ id, date: "YYYY-MM-DD", title, description, repeat }] }; repeat came later, missing means "".
  * Bump v and migrate here when the format changes.
  *   v2: { v: 2, entries: [{ id, date, name }] }, name became title
  *   v1: { v: 1, entries: [{ date, name }] }, one entry per date, no ids
@@ -253,8 +254,29 @@ function saveEntries() {
 
 /** @param {Date} d */
 function entriesOn(d) {
+    return state.entries.filter((e) => occursOn(e, d));
+}
+
+/**
+ * Whether an entry falls on a day: its own date, or a repeat after it.
+ * Repeats of the 29th to 31st fall on the last day of shorter months.
+ * @param {Entry} e
+ * @param {Date} d
+ */
+function occursOn(e, d) {
     const key = dateKey(d);
-    return state.entries.filter((e) => e.date === key);
+    if (e.date === key) {
+        return true;
+    }
+    if (!e.repeat || key < e.date) {
+        return false;
+    }
+    const [, month, day] = e.date.split("-").map(Number);
+    if (e.repeat === "yearly" && d.getMonth() + 1 !== month) {
+        return false;
+    }
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === Math.min(day, last);
 }
 
 /**
@@ -299,6 +321,9 @@ const editor = {
     save: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=save]")),
     cancel: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=cancel]")),
     remove: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=remove]")),
+    repeatButtons: /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("#entry-editor [data-repeat]")),
+    /** @type {Repeat} */
+    repeat: "",
     open: false,
     /** The entry being edited, or null when adding a new one. @type {Entry | null} */
     entry: null,
@@ -313,9 +338,11 @@ function openEditor(d, anchor, entry) {
     editor.open = true;
     editor.entry = entry ?? null;
     editor.heading.textContent = t(entry ? "editEntry" : "newEntry");
-    editor.dateInput.value = dateKey(d);
+    // a repeat's own date, not the day it was clicked on
+    editor.dateInput.value = entry?.date ?? dateKey(d);
     editor.titleInput.value = entry?.title ?? "";
     editor.descInput.value = entry?.description ?? "";
+    setRepeat(entry?.repeat ?? "");
     editor.remove.hidden = !entry;
     disarmRemove();
     updateSave();
@@ -344,6 +371,14 @@ function closeEditor() {
     editor.entry = null;
 }
 
+/** @param {Repeat} repeat */
+function setRepeat(repeat) {
+    editor.repeat = repeat;
+    for (const b of editor.repeatButtons) {
+        b.setAttribute("aria-pressed", String(b.dataset.repeat === repeat));
+    }
+}
+
 function updateSave() {
     editor.save.disabled = editor.titleInput.value.trim() === "" || !editor.dateInput.value;
 }
@@ -364,8 +399,9 @@ function saveEditor() {
         editor.entry.title = title;
         editor.entry.description = description;
         editor.entry.date = date;
+        editor.entry.repeat = editor.repeat;
     } else {
-        state.entries.push({ id: newId(), date, title, description });
+        state.entries.push({ id: newId(), date, title, description, repeat: editor.repeat });
     }
     saveEntries();
     closeEditor();
@@ -374,6 +410,9 @@ function saveEditor() {
 
 editor.titleInput.addEventListener("input", updateSave);
 editor.dateInput.addEventListener("input", updateSave);
+for (const b of editor.repeatButtons) {
+    b.addEventListener("click", () => setRepeat(/** @type {Repeat} */ (b.dataset.repeat)));
+}
 
 const newEntryBtn = /** @type {HTMLButtonElement} */ (document.getElementById("new-entry"));
 newEntryBtn.addEventListener("click", () => openEditor(state.date, newEntryBtn));
@@ -780,7 +819,13 @@ function renderSchedule(scrollTop) {
     const to = dateKey(end);
     const wrap = h("div", "schedule");
     wrap.dataset.range = `${from}/${to}`;
-    const dates = [...new Set(state.entries.filter((e) => e.date >= from && e.date <= to).map((e) => e.date))].sort();
+    /** @type {string[]} */
+    const dates = [];
+    for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
+        if (entriesOn(d).length > 0) {
+            dates.push(dateKey(d));
+        }
+    }
     const headings = from.slice(0, 7) !== to.slice(0, 7);
 
     if (dates.length === 0) {
