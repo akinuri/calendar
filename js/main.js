@@ -476,6 +476,8 @@ const dayPopup = {
     list: /** @type {HTMLElement} */ (document.querySelector("#day-popup .entry-names")),
     /** The day shown. */
     date: new Date(),
+    /** The day it showed when the current click began; the mousedown closes it first. @type {string | null} */
+    shownAtPress: null,
 };
 
 /** @param {Date} d @param {HTMLElement} anchor */
@@ -497,10 +499,22 @@ function closeDayPopup() {
 dayPopup.heading.addEventListener("click", () => drillDown("day", dayPopup.date));
 
 document.addEventListener("mousedown", (e) => {
+    dayPopup.shownAtPress = dayPopup.el.hidden ? null : dateKey(dayPopup.date);
     if (!dayPopup.el.hidden && !dayPopup.el.contains(/** @type {Node} */ (e.target))) {
         closeDayPopup();
     }
 });
+
+/** Click on a day in the year view: the first shows its popup, a second one opens the day. @param {Date} d @param {HTMLElement} anchor */
+function clickYearDay(d, anchor) {
+    const shown = dayPopup.el.hidden ? dayPopup.shownAtPress : dateKey(dayPopup.date);
+    dayPopup.shownAtPress = null;
+    if (shown === dateKey(d)) {
+        drillDown("day", d);
+    } else {
+        openDayPopup(d, anchor);
+    }
+}
 
 // ---- import / export ----
 
@@ -970,7 +984,7 @@ function renderMini(first, year) {
         const btn = h("button", "mini-day");
         btn.classList.toggle("today", isToday(d));
         btn.append(dayNum(d));
-        btn.addEventListener("click", () => openDayPopup(d, btn));
+        btn.addEventListener("click", () => clickYearDay(d, btn));
         withEntries(btn, d);
         grid.append(btn);
     }
