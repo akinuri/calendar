@@ -87,6 +87,7 @@ button {
     color: inherit;
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
 }
 
 button:hover {
