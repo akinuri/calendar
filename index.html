@@ -21,11 +21,11 @@
 </head>
 <body>
     <header class="toolbar">
-        <button id="new-entry" class="btn btn-new">
+        <button id="new-entry" class="btn btn-new" data-tip="tipNewEntry">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             <span data-i18n="newEntry">New entry</span>
         </button>
-        <button id="today" class="btn" data-i18n="today">Today</button>
+        <button id="today" class="btn" data-i18n="today" data-tip="tipToday">Today</button>
         <div class="nav">
             <button id="prev" class="icon-btn" aria-label="Previous" data-i18n-label="prev">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -36,16 +36,16 @@
         </div>
         <h1 id="title"></h1>
         <div id="year-opts" class="year-opts" hidden>
-            <button id="seasons" class="switch" role="switch" aria-checked="false">
+            <button id="seasons" class="switch" role="switch" aria-checked="false" data-tip="tipSeasons">
                 <span class="switch-track"></span>
                 <span data-i18n="seasons">Seasons</span>
             </button>
-            <div class="seg" role="group" aria-label="Hemisphere" data-i18n-label="hemisphere">
+            <div class="seg" role="group" aria-label="Hemisphere" data-i18n-label="hemisphere" data-tip="tipHemisphere">
                 <button data-hemi="north" data-i18n="north">North</button>
                 <button data-hemi="south" data-i18n="south">South</button>
             </div>
         </div>
-        <button id="schedule" class="switch switch-apart" role="switch" aria-checked="false">
+        <button id="schedule" class="switch switch-apart" role="switch" aria-checked="false" data-tip="tipSchedule">
             <span class="switch-track"></span>
             <span data-i18n="schedule">Schedule</span>
         </button>

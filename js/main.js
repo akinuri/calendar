@@ -991,12 +991,14 @@ function updateNowLine() {
 
 // ---- tooltips ----
 
-// Icon-only buttons say what they do on hover. The text is their aria-label, read when
-// shown, so it follows the language and the theme button's state.
-/** @type {any} */ (globalThis).tippy?.("button.icon-btn", {
+// Icon-only buttons say what they do on hover, and controls that need it explain
+// themselves (data-tip). Read when shown, so it follows the language and the theme
+// button's state.
+/** @type {any} */ (globalThis).tippy?.("button.icon-btn, [data-tip]", {
     content: "",
     onShow(/** @type {any} */ tip) {
-        tip.setContent(tip.reference.getAttribute("aria-label") ?? "");
+        const el = /** @type {HTMLElement} */ (tip.reference);
+        tip.setContent(el.dataset.tip ? t(/** @type {StringKey} */ (el.dataset.tip)) : (el.getAttribute("aria-label") ?? ""));
     },
     theme: "app",
     arrow: false,

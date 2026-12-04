@@ -47,6 +47,11 @@ export const STRINGS = {
         imported: "Imported {n} entries",
         importNothing: "Nothing new to import",
         importFailed: "Couldn't read that file",
+        tipNewEntry: "Or right-click a day",
+        tipToday: "Go to today. Key: T",
+        tipSchedule: "List the entries of the period shown. Key: A",
+        tipSeasons: "Group the months by season",
+        tipHemisphere: "Seasons are the other way round in the south",
     },
     tr: {
         title: "Takvim",
@@ -92,6 +97,11 @@ export const STRINGS = {
         imported: "{n} kayıt içe aktarıldı",
         importNothing: "İçe aktarılacak yeni kayıt yok",
         importFailed: "Dosya okunamadı",
+        tipNewEntry: "Ya da bir güne sağ tıkla",
+        tipToday: "Bugüne git. Tuş: T",
+        tipSchedule: "Gösterilen dönemin kayıtlarını listele. Tuş: A",
+        tipSeasons: "Ayları mevsimlere göre grupla",
+        tipHemisphere: "Güney yarımkürede mevsimler tersine döner",
     },
 };
 
