@@ -676,7 +676,20 @@ h1 {
 .popover-fields {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.field-label {
+    margin-left: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
 }
 
 .input {

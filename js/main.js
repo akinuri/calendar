@@ -308,7 +308,7 @@ function withEntries(el, d, slot, details = false) {
 // ---- entry editor ----
 
 const editor = {
-    el: /** @type {HTMLElement} */ (document.getElementById("entry-editor")),
+    el: /** @type {HTMLFormElement} */ (document.getElementById("entry-editor")),
     heading: /** @type {HTMLElement} */ (document.querySelector("#entry-editor .popover-title")),
     dateInput: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=date]")),
     titleInput: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=title]")),
@@ -394,7 +394,11 @@ editor.dateInput.addEventListener("input", updateSave);
 
 const newEntryBtn = /** @type {HTMLButtonElement} */ (document.getElementById("new-entry"));
 newEntryBtn.addEventListener("click", () => openEditor(state.date, newEntryBtn));
-editor.save.addEventListener("click", saveEditor);
+// Enter in a field or the Save button submits the form
+editor.el.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveEditor();
+});
 editor.cancel.addEventListener("click", closeEditor);
 editor.remove.addEventListener("click", () => {
     // destructive: the first click only arms it
@@ -879,12 +883,9 @@ document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
             closeEditor();
             e.preventDefault();
-        } else if (e.key === "Enter" && (e.target === editor.titleInput || e.target === editor.dateInput)) {
-            saveEditor();
-            e.preventDefault();
         } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target === editor.descInput) {
             // plain Enter in the description is a new line
-            saveEditor();
+            editor.el.requestSubmit();
             e.preventDefault();
         }
         return;

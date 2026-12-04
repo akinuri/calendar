@@ -62,18 +62,27 @@
         </button>
     </header>
     <main id="view" class="view"></main>
-    <div id="entry-editor" class="popover" hidden>
+    <form id="entry-editor" class="popover" hidden>
         <div class="popover-title"></div>
         <div class="popover-fields">
-            <input type="date" class="input" data-field="date" aria-label="Date" data-i18n-label="date">
-            <input type="text" class="input" data-field="title" maxlength="80" data-i18n-placeholder="entryTitle">
-            <textarea class="input" data-field="description" rows="3" data-i18n-placeholder="description"></textarea>
+            <label class="field">
+                <span class="field-label" data-i18n="date">Date</span>
+                <input type="date" class="input" data-field="date">
+            </label>
+            <label class="field">
+                <span class="field-label" data-i18n="entryTitle">Title</span>
+                <input type="text" class="input" data-field="title" maxlength="80">
+            </label>
+            <label class="field">
+                <span class="field-label" data-i18n="description">Description</span>
+                <textarea class="input" data-field="description" rows="3"></textarea>
+            </label>
         </div>
         <div class="popover-actions">
-            <button class="btn btn-danger" data-act="remove" data-i18n="remove">Remove</button>
-            <button class="btn btn-cancel" data-act="cancel" data-i18n="cancel">Cancel</button>
-            <button class="btn btn-primary" data-act="save" data-i18n="save">Save</button>
+            <button type="button" class="btn btn-danger" data-act="remove" data-i18n="remove">Remove</button>
+            <button type="button" class="btn btn-cancel" data-act="cancel" data-i18n="cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" data-act="save" data-i18n="save">Save</button>
         </div>
-    </div>
+    </form>
 </body>
 </html>
