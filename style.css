@@ -10,6 +10,11 @@
     --faint: #b0b5bd;
     --accent: #2f6fde;
     --accent-text: #ffffff;
+    /* filled accent (main button, today, switches) is toned down; more so in dark mode */
+    --fill-tone: 85%;
+    --fill-text-tone: 100%;
+    --accent-fill: color-mix(in srgb, var(--accent) var(--fill-tone), transparent);
+    --accent-fill-text: color-mix(in srgb, var(--accent-text) var(--fill-text-tone), transparent);
     --hover: rgba(0, 0, 0, 0.045);
     --item-hover: #e8ebf0;
     --now: #e5484d;
@@ -37,6 +42,8 @@
     --faint: #5c616a;
     --accent: #5b8ff0;
     --accent-text: #ffffff;
+    --fill-tone: 50%;
+    --fill-text-tone: 90%;
     --hover: rgba(255, 255, 255, 0.055);
     --item-hover: #32353c;
     --now: #ff6b6b;
@@ -114,9 +121,9 @@ button:focus-visible {
     align-items: center;
     gap: 6px;
     padding-left: 10px;
-    border-color: var(--accent);
-    background-color: var(--accent);
-    color: var(--accent-text);
+    border-color: var(--accent-fill);
+    background-color: var(--accent-fill);
+    color: var(--accent-fill-text);
     font-weight: 500;
 }
 
@@ -219,7 +226,7 @@ h1 {
 }
 
 .switch[aria-checked="true"] .switch-track {
-    background: var(--accent);
+    background: var(--accent-fill);
 }
 
 .switch[aria-checked="true"] .switch-track::after {
@@ -277,8 +284,8 @@ h1 {
 }
 
 .today .day-num {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--accent-fill);
+    color: var(--accent-fill-text);
 }
 
 /* month */
@@ -589,7 +596,8 @@ h1 {
 
 .mini-day.today .dots {
     --dot: var(--accent-text);
-    --dot-bg: var(--accent);
+    /* the today fill, made solid so the dots behind blend into it */
+    --dot-bg: color-mix(in srgb, var(--accent) var(--fill-tone), var(--panel));
 }
 
 .mini-day {
@@ -604,8 +612,8 @@ h1 {
 }
 
 .mini-day.today {
-    background-color: var(--accent);
-    color: var(--accent-text);
+    background-color: var(--accent-fill);
+    color: var(--accent-fill-text);
 }
 
 .mini-day .day-num {
