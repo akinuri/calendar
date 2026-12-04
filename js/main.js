@@ -258,7 +258,7 @@ function entriesOn(d) {
 }
 
 /**
- * Whether an entry falls on a day: its own date, or a repeat after it.
+ * Whether an entry falls on a day: its own date, or a repeat of it in any year, before or after.
  * Repeats of the 29th to 31st fall on the last day of shorter months.
  * @param {Entry} e
  * @param {Date} d
@@ -268,7 +268,7 @@ function occursOn(e, d) {
     if (e.date === key) {
         return true;
     }
-    if (!e.repeat || key < e.date) {
+    if (!e.repeat) {
         return false;
     }
     const [, month, day] = e.date.split("-").map(Number);
