@@ -539,6 +539,11 @@ h1 {
     position: relative;
 }
 
+/* a light tint of the entry colour; today keeps its own */
+.mini-day.has-entry:not(.today) {
+    background-color: color-mix(in srgb, var(--entry) 12%, transparent);
+}
+
 /* one dot per entry, at most four, piled top to bottom, each in front of the one above */
 .dots {
     position: absolute;
