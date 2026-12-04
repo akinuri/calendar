@@ -1,4 +1,5 @@
 import { LANGS, STRINGS, detectLang, localeFor } from "./i18n.js";
+import { entriesFromIcs, entriesFromJson, entriesToIcs, entriesToJson, normalizeEntries } from "./io.js";
 
 /** @typedef {import("./i18n.js").Lang} Lang */
 /** @typedef {import("./i18n.js").StringKey} StringKey */
@@ -7,7 +8,7 @@ import { LANGS, STRINGS, detectLang, localeFor } from "./i18n.js";
 /** @typedef {"north" | "south"} Hemisphere */
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
-/** @typedef {{ id: string, date: string, title: string, description: string }} Entry */
+/** @typedef {import("./io.js").Entry} Entry */
 
 const ENTRIES_KEY = "calendar.entries";
 /** Set when stored entries couldn't be read, so we never overwrite them. */
@@ -217,44 +218,26 @@ function newId() {
  * @returns {Entry[]}
  */
 function loadEntries() {
-    /** @type {Entry[]} */
-    const list = [];
-    /** @param {any} e */
-    const add = (e) => {
-        if (typeof e?.date === "string") {
-            list.push({
-                id: typeof e.id === "string" ? e.id : newId(),
-                date: e.date,
-                title: String(e.title ?? e.name ?? ""),
-                description: String(e.description ?? ""),
-            });
-        }
-    };
     try {
         const raw = localStorage.getItem(ENTRIES_KEY);
         if (raw) {
-            const data = JSON.parse(raw);
-            if ([1, 2, 3].includes(data?.v) && Array.isArray(data.entries)) {
-                for (const e of data.entries) {
-                    add(e);
-                }
+            const list = entriesFromJson(raw, newId);
+            if (list) {
                 return list;
             }
-            console.warn("calendar: unknown entries format, leaving it untouched", data);
+            console.warn("calendar: unknown entries format, leaving it untouched", raw);
             entriesLocked = true;
-            return list;
+            return [];
         }
         const legacy = JSON.parse(localStorage.getItem("calendar.marks") ?? "null");
         if (legacy?.v === 1 && Array.isArray(legacy.dates)) {
-            for (const date of legacy.dates) {
-                add({ date });
-            }
+            return normalizeEntries(legacy.dates.map((/** @type {unknown} */ date) => ({ date })), newId);
         }
     } catch (e) {
         console.warn("calendar: could not read entries, leaving them untouched", e);
         entriesLocked = true;
     }
-    return list;
+    return [];
 }
 
 function saveEntries() {
@@ -262,7 +245,7 @@ function saveEntries() {
         return;
     }
     try {
-        localStorage.setItem(ENTRIES_KEY, JSON.stringify({ v: 3, entries: state.entries }));
+        localStorage.setItem(ENTRIES_KEY, entriesToJson(state.entries));
     } catch {
         // storage unavailable
     }
@@ -418,6 +401,110 @@ editor.remove.addEventListener("click", () => {
 document.addEventListener("mousedown", (e) => {
     if (!editor.el.hidden && !editor.el.contains(/** @type {Node} */ (e.target))) {
         closeEditor();
+    }
+});
+
+// ---- import / export ----
+
+const io = {
+    button: /** @type {HTMLButtonElement} */ (document.getElementById("io")),
+    menu: /** @type {HTMLElement} */ (document.getElementById("io-menu")),
+    file: /** @type {HTMLInputElement} */ (document.getElementById("io-file")),
+    toast: /** @type {HTMLElement} */ (document.getElementById("toast")),
+};
+let toastTimer = 0;
+
+/** @param {string} text */
+function showToast(text) {
+    io.toast.textContent = text;
+    io.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (io.toast.hidden = true), 3000);
+}
+
+function closeIoMenu() {
+    io.menu.hidden = true;
+}
+
+/** @param {string} text @param {string} filename @param {string} type */
+function download(text, filename, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    // revoking right away can cancel the download in some browsers
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Add the file's entries to ours. Entries we already have (same id, or same date, title
+ * and description) are skipped, so importing twice changes nothing.
+ * @param {File} file
+ */
+async function importFile(file) {
+    let list;
+    try {
+        const text = await file.text();
+        list = /\.ics$/i.test(file.name) || text.trimStart().startsWith("BEGIN:VCALENDAR")
+            ? entriesFromIcs(text, newId)
+            : entriesFromJson(text, newId);
+    } catch {
+        list = null;
+    }
+    if (!list) {
+        showToast(t("importFailed"));
+        return;
+    }
+    const ids = new Set(state.entries.map((e) => e.id));
+    const same = new Set(state.entries.map((e) => `${e.date}\n${e.title}\n${e.description}`));
+    const added = list.filter((e) => !ids.has(e.id) && !same.has(`${e.date}\n${e.title}\n${e.description}`));
+    if (added.length === 0) {
+        showToast(t("importNothing"));
+        return;
+    }
+    state.entries.push(...added);
+    saveEntries();
+    render();
+    showToast(t("imported").replace("{n}", String(added.length)));
+}
+
+io.button.addEventListener("click", () => {
+    if (!io.menu.hidden) {
+        closeIoMenu();
+        return;
+    }
+    io.menu.hidden = false;
+    const r = io.button.getBoundingClientRect();
+    io.menu.style.top = `${r.bottom + 8}px`;
+    io.menu.style.left = `${Math.min(r.left, innerWidth - io.menu.offsetWidth - 16)}px`;
+});
+io.menu.addEventListener("click", (e) => {
+    const act = /** @type {HTMLElement} */ (e.target).closest("[data-io]")?.getAttribute("data-io");
+    if (!act) {
+        return;
+    }
+    closeIoMenu();
+    const stamp = dateKey(new Date());
+    if (act === "import") {
+        io.file.click();
+    } else if (act === "json") {
+        download(entriesToJson(state.entries), `calendar-${stamp}.json`, "application/json");
+    } else if (act === "ics") {
+        download(entriesToIcs(state.entries), `calendar-${stamp}.ics`, "text/calendar");
+    }
+});
+io.file.addEventListener("change", () => {
+    const file = io.file.files?.[0];
+    io.file.value = "";
+    if (file) {
+        importFile(file);
+    }
+});
+document.addEventListener("mousedown", (e) => {
+    const target = /** @type {Node} */ (e.target);
+    if (!io.menu.hidden && !io.menu.contains(target) && !io.button.contains(target)) {
+        closeIoMenu();
     }
 });
 
@@ -878,6 +965,21 @@ for (const b of els.hemiButtons) {
 const VIEW_KEYS = { d: "day", w: "week", m: "month", y: "year" };
 
 document.addEventListener("keydown", (e) => {
+    if (!io.menu.hidden) {
+        const items = /** @type {HTMLElement[]} */ ([...io.menu.querySelectorAll("button")]);
+        const i = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+        if (e.key === "Escape") {
+            closeIoMenu();
+            io.button.focus();
+            e.preventDefault();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const step = e.key === "ArrowDown" ? 1 : -1;
+            const next = i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length;
+            items[next].focus();
+            e.preventDefault();
+        }
+        return;
+    }
     // while the entry editor is open, keys belong to it
     if (!editor.el.hidden) {
         if (e.key === "Escape") {

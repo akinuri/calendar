@@ -36,6 +36,13 @@ export const STRINGS = {
         newEntry: "New entry",
         editEntry: "Edit entry",
         date: "Date",
+        importExport: "Import / export",
+        import: "Import…",
+        exportJson: "Export as JSON",
+        exportIcs: "Export as iCalendar (.ics)",
+        imported: "Imported {n} entries",
+        importNothing: "Nothing new to import",
+        importFailed: "Couldn't read that file",
     },
     tr: {
         title: "Takvim",
@@ -70,6 +77,13 @@ export const STRINGS = {
         newEntry: "Yeni kayıt",
         editEntry: "Kaydı düzenle",
         date: "Tarih",
+        importExport: "İçe / dışa aktar",
+        import: "İçe aktar…",
+        exportJson: "JSON olarak dışa aktar",
+        exportIcs: "iCalendar (.ics) olarak dışa aktar",
+        imported: "{n} kayıt içe aktarıldı",
+        importNothing: "İçe aktarılacak yeni kayıt yok",
+        importFailed: "Dosya okunamadı",
     },
 };
 

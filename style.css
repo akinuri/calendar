@@ -11,6 +11,7 @@
     --accent: #2f6fde;
     --accent-text: #ffffff;
     --hover: rgba(0, 0, 0, 0.045);
+    --item-hover: #e8ebf0;
     --now: #e5484d;
     --entry: #8b5cf6;
     --ok: #2f9e55;
@@ -37,6 +38,7 @@
     --accent: #5b8ff0;
     --accent-text: #ffffff;
     --hover: rgba(255, 255, 255, 0.055);
+    --item-hover: #32353c;
     --now: #ff6b6b;
     --entry: #a78bfa;
     --ok: #3aa565;
@@ -816,4 +818,49 @@ textarea.input {
     padding: 64px 20px;
     color: var(--muted);
     text-align: center;
+}
+
+/* import / export menu */
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    padding: 6px;
+}
+
+.menu[hidden] {
+    display: none;
+}
+
+.menu button {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+    background: var(--item-hover);
+    outline: none;
+}
+
+.toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    z-index: 20;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    transform: translateX(-50%);
+}
+
+.toast[hidden] {
+    display: none;
 }
