@@ -291,23 +291,50 @@ function withEntries(el, d, slot, details = false) {
     el.classList.toggle("has-entry", entries.length > 0);
     const anchor = /** @type {HTMLElement} */ (el.querySelector(".day-num") ?? el);
     if (slot) {
-        for (const entry of entries) {
-            const chip = h("span", "entry-chip");
-            chip.append(h("span", entry.title ? "entry-title" : "entry-title untitled", entry.title || t("untitled")));
-            if (details && entry.description) {
-                chip.append(h("span", "entry-desc", entry.description));
-            }
-            chip.addEventListener("click", (e) => {
-                e.stopPropagation();
-                openEditor(d, chip, entry);
-            });
-            slot.append(chip);
-        }
+        slot.append(...entries.map((entry) => entryChip(entry, d, details)));
     }
     el.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         openEditor(d, anchor);
     });
+}
+
+/**
+ * An entry's chip; clicking it edits the entry.
+ * @param {Entry} entry
+ * @param {Date} d the day it's shown on
+ * @param {boolean} details also show the description
+ */
+function entryChip(entry, d, details) {
+    const chip = h("span", "entry-chip");
+    chip.append(h("span", entry.title ? "entry-title" : "entry-title untitled", entry.title || t("untitled")));
+    if (details && entry.description) {
+        chip.append(h("span", "entry-desc", entry.description));
+    }
+    chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openEditor(d, chip, entry);
+    });
+    return chip;
+}
+
+/**
+ * Put a popover below an element, or above it if there's no room, kept on screen.
+ * @param {HTMLElement} el
+ * @param {HTMLElement} anchor
+ */
+function placePopover(el, anchor) {
+    const r = anchor.getBoundingClientRect();
+    const margin = 16;
+    const w = el.offsetWidth;
+    const hgt = el.offsetHeight;
+    const left = Math.min(Math.max(r.left, margin), innerWidth - w - margin);
+    let top = r.bottom + 8;
+    if (top + hgt > innerHeight - margin) {
+        top = Math.max(margin, r.top - hgt - 8);
+    }
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
 }
 
 // ---- entry editor ----
@@ -347,19 +374,9 @@ function openEditor(d, anchor, entry) {
     disarmRemove();
     updateSave();
     editor.el.hidden = false;
-
-    // below the anchor, kept on screen
-    const r = anchor.getBoundingClientRect();
-    const margin = 16;
-    const w = editor.el.offsetWidth;
-    const hgt = editor.el.offsetHeight;
-    const left = Math.min(Math.max(r.left, margin), innerWidth - w - margin);
-    let top = r.bottom + 8;
-    if (top + hgt > innerHeight - margin) {
-        top = Math.max(margin, r.top - hgt - 8);
-    }
-    editor.el.style.left = `${left}px`;
-    editor.el.style.top = `${top}px`;
+    placePopover(editor.el, anchor);
+    // the editor takes over from the day popup it may have been opened from
+    closeDayPopup();
 
     editor.titleInput.focus();
     editor.titleInput.setSelectionRange(editor.titleInput.value.length, editor.titleInput.value.length);
@@ -440,6 +457,40 @@ editor.remove.addEventListener("click", () => {
 document.addEventListener("mousedown", (e) => {
     if (!editor.el.hidden && !editor.el.contains(/** @type {Node} */ (e.target))) {
         closeEditor();
+    }
+});
+
+// ---- day popup (year view): a day's entries without leaving the year ----
+
+const dayPopup = {
+    el: /** @type {HTMLElement} */ (document.getElementById("day-popup")),
+    heading: /** @type {HTMLButtonElement} */ (document.querySelector("#day-popup .day-popup-title")),
+    list: /** @type {HTMLElement} */ (document.querySelector("#day-popup .entry-names")),
+    /** The day shown. */
+    date: new Date(),
+};
+
+/** @param {Date} d @param {HTMLElement} anchor */
+function openDayPopup(d, anchor) {
+    dayPopup.date = d;
+    dayPopup.heading.textContent = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+    const entries = entriesOn(d);
+    dayPopup.list.replaceChildren(
+        ...(entries.length ? entries.map((e) => entryChip(e, d, true)) : [h("div", "day-popup-empty", t("noEntries"))]),
+    );
+    dayPopup.el.hidden = false;
+    placePopover(dayPopup.el, anchor);
+}
+
+function closeDayPopup() {
+    dayPopup.el.hidden = true;
+}
+
+dayPopup.heading.addEventListener("click", () => drillDown("day", dayPopup.date));
+
+document.addEventListener("mousedown", (e) => {
+    if (!dayPopup.el.hidden && !dayPopup.el.contains(/** @type {Node} */ (e.target))) {
+        closeDayPopup();
     }
 });
 
@@ -638,6 +689,7 @@ function render() {
     }
     els.title.textContent = title();
     els.view.replaceChildren();
+    closeDayPopup();
     els.view.classList.toggle("is-year", state.view === "year" && !state.schedule);
     state.renderedOn = startOfDay(new Date());
 
@@ -910,7 +962,7 @@ function renderMini(first, year) {
         const btn = h("button", "mini-day");
         btn.classList.toggle("today", isToday(d));
         btn.append(dayNum(d));
-        btn.addEventListener("click", () => drillDown("day", d));
+        btn.addEventListener("click", () => openDayPopup(d, btn));
         withEntries(btn, d);
         grid.append(btn);
     }
@@ -1023,6 +1075,11 @@ document.addEventListener("keydown", (e) => {
             items[next].focus();
             e.preventDefault();
         }
+        return;
+    }
+    if (!dayPopup.el.hidden && e.key === "Escape") {
+        closeDayPopup();
+        e.preventDefault();
         return;
     }
     // while the entry editor is open, keys belong to it

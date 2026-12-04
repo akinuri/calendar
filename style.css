@@ -824,6 +824,38 @@ textarea.input {
     text-align: center;
 }
 
+/* day popup (year view) */
+
+/* opens the day view; text lines up with the entries below */
+.day-popup-title {
+    display: block;
+    margin: -4px 0 6px -4px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font-weight: 600;
+}
+
+.day-popup .entry-names {
+    gap: 4px;
+}
+
+.day-popup .entry-chip {
+    padding: 6px 10px;
+    font-size: 14px;
+    white-space: normal;
+}
+
+.day-popup .entry-title {
+    display: block;
+}
+
+.day-popup-empty {
+    padding: 4px 2px;
+    color: var(--muted);
+}
+
 /* import / export menu */
 
 .menu {
