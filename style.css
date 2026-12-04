@@ -178,6 +178,13 @@ h1 {
     color: var(--text);
 }
 
+/* view tabs: icon and label */
+.seg button:has(svg) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .seg-small button {
     padding: 5px 10px;
 }
