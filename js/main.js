@@ -379,7 +379,6 @@ function openEditor(d, anchor, entry) {
     editor.descInput.value = entry?.description ?? "";
     setRepeat(entry?.repeat ?? "");
     editor.remove.hidden = !entry;
-    disarmRemove();
     updateSave();
     editor.el.hidden = false;
     placePopover(editor.el, anchor);
@@ -406,11 +405,6 @@ function setRepeat(repeat) {
 
 function updateSave() {
     editor.save.disabled = editor.titleInput.value.trim() === "" || !editor.dateInput.value;
-}
-
-function disarmRemove() {
-    delete editor.remove.dataset.armed;
-    editor.remove.textContent = t("remove");
 }
 
 function saveEditor() {
@@ -448,17 +442,12 @@ editor.el.addEventListener("submit", (e) => {
 });
 editor.cancel.addEventListener("click", closeEditor);
 editor.remove.addEventListener("click", () => {
-    // destructive: the first click only arms it
-    if (!editor.remove.dataset.armed) {
-        editor.remove.dataset.armed = "true";
-        editor.remove.textContent = t("removeSure");
+    const entry = editor.entry;
+    if (!entry || !confirm(t("removeConfirm").replace("{title}", entry.title || t("untitled")))) {
         return;
     }
-    const entry = editor.entry;
-    if (entry) {
-        state.entries = state.entries.filter((e) => e !== entry);
-        saveEntries();
-    }
+    state.entries = state.entries.filter((e) => e !== entry);
+    saveEntries();
     closeEditor();
     render();
 });

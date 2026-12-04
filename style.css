@@ -780,14 +780,7 @@ textarea.input {
 }
 
 .btn-danger {
-    min-width: 96px;
     color: var(--danger);
-}
-
-.btn-danger[data-armed] {
-    border-color: var(--danger);
-    background-color: var(--danger);
-    color: #ffffff;
 }
 
 /* schedule */
