@@ -989,6 +989,21 @@ function updateNowLine() {
     }
 }
 
+// ---- tooltips ----
+
+// Icon-only buttons say what they do on hover. The text is their aria-label, read when
+// shown, so it follows the language and the theme button's state.
+/** @type {any} */ (globalThis).tippy?.("button.icon-btn", {
+    content: "",
+    onShow(/** @type {any} */ tip) {
+        tip.setContent(tip.reference.getAttribute("aria-label") ?? "");
+    },
+    theme: "app",
+    arrow: false,
+    offset: [0, 8],
+    delay: [300, 0],
+});
+
 // ---- theme ----
 
 const THEME_KEY = "calendar.theme";

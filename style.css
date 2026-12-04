@@ -886,6 +886,19 @@ textarea.input {
     color: var(--muted);
 }
 
+/* tooltips (tippy.js) */
+
+.tippy-box[data-theme~="app"] {
+    border-radius: 6px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+}
+
+.tippy-box[data-theme~="app"] .tippy-content {
+    padding: 4px 8px;
+}
+
 /* import / export menu */
 
 .menu {
