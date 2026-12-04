@@ -7,7 +7,7 @@ import { LANGS, STRINGS, detectLang, localeFor } from "./i18n.js";
 /** @typedef {"north" | "south"} Hemisphere */
 
 const VIEWS = /** @type {View[]} */ (["day", "week", "month", "year"]);
-/** @typedef {{ id: string, date: string, name: string }} Entry */
+/** @typedef {{ id: string, date: string, title: string, description: string }} Entry */
 
 const ENTRIES_KEY = "calendar.entries";
 /** Set when stored entries couldn't be read, so we never overwrite them. */
@@ -208,8 +208,9 @@ function newId() {
 }
 
 /**
- * Stored as { v: 2, entries: [{ id, date: "YYYY-MM-DD", name }] }.
+ * Stored as { v: 3, entries: [{ id, date: "YYYY-MM-DD", title, description }] }.
  * Bump v and migrate here when the format changes.
+ *   v2: { v: 2, entries: [{ id, date, name }] }, name became title
  *   v1: { v: 1, entries: [{ date, name }] }, one entry per date, no ids
  *   "calendar.marks" { v: 1, dates: [...] }: unnamed marks, before entries existed
  * Older keys and formats are read but never deleted.
@@ -218,19 +219,24 @@ function newId() {
 function loadEntries() {
     /** @type {Entry[]} */
     const list = [];
-    /** @param {unknown} date @param {unknown} name @param {unknown} [id] */
-    const add = (date, name, id) => {
-        if (typeof date === "string") {
-            list.push({ id: typeof id === "string" ? id : newId(), date, name: String(name ?? "") });
+    /** @param {any} e */
+    const add = (e) => {
+        if (typeof e?.date === "string") {
+            list.push({
+                id: typeof e.id === "string" ? e.id : newId(),
+                date: e.date,
+                title: String(e.title ?? e.name ?? ""),
+                description: String(e.description ?? ""),
+            });
         }
     };
     try {
         const raw = localStorage.getItem(ENTRIES_KEY);
         if (raw) {
             const data = JSON.parse(raw);
-            if ((data?.v === 1 || data?.v === 2) && Array.isArray(data.entries)) {
+            if ([1, 2, 3].includes(data?.v) && Array.isArray(data.entries)) {
                 for (const e of data.entries) {
-                    add(e?.date, e?.name, e?.id);
+                    add(e);
                 }
                 return list;
             }
@@ -241,7 +247,7 @@ function loadEntries() {
         const legacy = JSON.parse(localStorage.getItem("calendar.marks") ?? "null");
         if (legacy?.v === 1 && Array.isArray(legacy.dates)) {
             for (const date of legacy.dates) {
-                add(date, "");
+                add({ date });
             }
         }
     } catch (e) {
@@ -256,7 +262,7 @@ function saveEntries() {
         return;
     }
     try {
-        localStorage.setItem(ENTRIES_KEY, JSON.stringify({ v: 2, entries: state.entries }));
+        localStorage.setItem(ENTRIES_KEY, JSON.stringify({ v: 3, entries: state.entries }));
     } catch {
         // storage unavailable
     }
@@ -269,23 +275,28 @@ function entriesOn(d) {
 }
 
 /**
- * Show a day's entries on its element. Right-click adds one, clicking a name edits it.
+ * Show a day's entries on its element. Right-click adds one, clicking an entry edits it.
  * @param {HTMLElement} el
  * @param {Date} d
- * @param {HTMLElement} [nameSlot] where to list the names, if this view has room for them
+ * @param {HTMLElement} [slot] where to list the entries, if this view has room for them
+ * @param {boolean} [details] also show descriptions
  */
-function withEntries(el, d, nameSlot) {
+function withEntries(el, d, slot, details = false) {
     const entries = entriesOn(d);
     el.classList.toggle("has-entry", entries.length > 0);
     const anchor = /** @type {HTMLElement} */ (el.querySelector(".day-num") ?? el);
-    if (nameSlot) {
+    if (slot) {
         for (const entry of entries) {
-            const chip = h("span", entry.name ? "entry-chip" : "entry-chip untitled", entry.name || t("untitled"));
+            const chip = h("span", "entry-chip");
+            chip.append(h("span", entry.title ? "entry-title" : "entry-title untitled", entry.title || t("untitled")));
+            if (details && entry.description) {
+                chip.append(h("span", "entry-desc", entry.description));
+            }
             chip.addEventListener("click", (e) => {
                 e.stopPropagation();
                 openEditor(d, chip, entry);
             });
-            nameSlot.append(chip);
+            slot.append(chip);
         }
     }
     el.addEventListener("contextmenu", (e) => {
@@ -298,9 +309,10 @@ function withEntries(el, d, nameSlot) {
 
 const editor = {
     el: /** @type {HTMLElement} */ (document.getElementById("entry-editor")),
-    title: /** @type {HTMLElement} */ (document.querySelector("#entry-editor .popover-title")),
+    heading: /** @type {HTMLElement} */ (document.querySelector("#entry-editor .popover-title")),
     dateInput: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=date]")),
-    input: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=name]")),
+    titleInput: /** @type {HTMLInputElement} */ (document.querySelector("#entry-editor [data-field=title]")),
+    descInput: /** @type {HTMLTextAreaElement} */ (document.querySelector("#entry-editor [data-field=description]")),
     save: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=save]")),
     cancel: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=cancel]")),
     remove: /** @type {HTMLButtonElement} */ (document.querySelector("#entry-editor [data-act=remove]")),
@@ -317,9 +329,10 @@ const editor = {
 function openEditor(d, anchor, entry) {
     editor.open = true;
     editor.entry = entry ?? null;
-    editor.title.textContent = t(entry ? "editEntry" : "newEntry");
+    editor.heading.textContent = t(entry ? "editEntry" : "newEntry");
     editor.dateInput.value = dateKey(d);
-    editor.input.value = entry?.name ?? "";
+    editor.titleInput.value = entry?.title ?? "";
+    editor.descInput.value = entry?.description ?? "";
     editor.remove.hidden = !entry;
     disarmRemove();
     updateSave();
@@ -338,8 +351,8 @@ function openEditor(d, anchor, entry) {
     editor.el.style.left = `${left}px`;
     editor.el.style.top = `${top}px`;
 
-    editor.input.focus();
-    editor.input.setSelectionRange(editor.input.value.length, editor.input.value.length);
+    editor.titleInput.focus();
+    editor.titleInput.setSelectionRange(editor.titleInput.value.length, editor.titleInput.value.length);
 }
 
 function closeEditor() {
@@ -349,7 +362,7 @@ function closeEditor() {
 }
 
 function updateSave() {
-    editor.save.disabled = editor.input.value.trim() === "" || !editor.dateInput.value;
+    editor.save.disabled = editor.titleInput.value.trim() === "" || !editor.dateInput.value;
 }
 
 function disarmRemove() {
@@ -358,23 +371,25 @@ function disarmRemove() {
 }
 
 function saveEditor() {
-    const name = editor.input.value.trim();
+    const title = editor.titleInput.value.trim();
+    const description = editor.descInput.value.trim();
     const date = editor.dateInput.value; // "YYYY-MM-DD", same as dateKey()
-    if (!editor.open || !name || !date) {
+    if (!editor.open || !title || !date) {
         return;
     }
     if (editor.entry) {
-        editor.entry.name = name;
+        editor.entry.title = title;
+        editor.entry.description = description;
         editor.entry.date = date;
     } else {
-        state.entries.push({ id: newId(), date, name });
+        state.entries.push({ id: newId(), date, title, description });
     }
     saveEntries();
     closeEditor();
     render();
 }
 
-editor.input.addEventListener("input", updateSave);
+editor.titleInput.addEventListener("input", updateSave);
 editor.dateInput.addEventListener("input", updateSave);
 
 const newEntryBtn = /** @type {HTMLButtonElement} */ (document.getElementById("new-entry"));
@@ -694,7 +709,7 @@ function renderSchedule(scrollTop) {
         dateBtn.addEventListener("click", () => drillDown("day", d));
         const list = h("div", "entry-names");
         row.append(dateBtn, list);
-        withEntries(row, d, list);
+        withEntries(row, d, list, true);
         wrap.append(row);
     }
 
@@ -864,7 +879,11 @@ document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
             closeEditor();
             e.preventDefault();
-        } else if (e.key === "Enter" && (e.target === editor.input || e.target === editor.dateInput)) {
+        } else if (e.key === "Enter" && (e.target === editor.titleInput || e.target === editor.dateInput)) {
+            saveEditor();
+            e.preventDefault();
+        } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target === editor.descInput) {
+            // plain Enter in the description is a new line
             saveEditor();
             e.preventDefault();
         }

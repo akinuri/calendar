@@ -621,9 +621,30 @@ h1 {
     font-size: 12px;
 }
 
-.entry-chip.untitled {
+.entry-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.entry-title.untitled {
     color: var(--muted);
     font-style: italic;
+}
+
+.entry-desc {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: pre-wrap;
+}
+
+.schedule .entry-chip {
+    white-space: normal;
+}
+
+.schedule .entry-title {
+    display: block;
 }
 
 .entry-chip:hover {
@@ -667,6 +688,13 @@ h1 {
     background: var(--bg);
     color: var(--text);
     font: inherit;
+}
+
+textarea.input {
+    height: auto;
+    padding: 8px 10px;
+    line-height: 1.4;
+    resize: vertical;
 }
 
 .input:focus {
